@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TECHRADAR // Web Intelligence Scanner</title>
+    <!-- Google Fonts -->
+    <link
+        href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap"
+        rel="stylesheet">
+    <!-- Leaflet.js -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <style>
+        :root {
+            --bg-dark: #040b14;
+            --cyan: #00d4ff;
+            --green: #39ff14;
+            --orange: #ff6b35;
+            --border-glow: rgba(0, 212, 255, 0.4);
+            --panel-bg: rgba(4, 11, 20, 0.85);
+            --red: #ff3333;
+            --purple: #b800e6;
+            --yellow: #f2e205;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Rajdhani', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: #e0e0e0;
+            min-height: 100vh;
+            /* Cyberpunk background grid */
+            background-image:
+                linear-gradient(rgba(0, 212, 255, 0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 212, 255, 0.05) 1px, transparent 1px);
+            background-size: 30px 30px;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* Scanline overlay */
+        body::before {
+            content: " ";
+            display: block;
+            position: fixed;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            z-index: 2;
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 40px 20px;
+            position: relative;
+            z-index: 10;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        h1 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 4rem;
+            color: var(--cyan);
+            text-shadow: 0 0 10px var(--cyan), 0 0 20px var(--cyan);
+            letter-spacing: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+        }
+
+        .radar-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            border: 2px solid var(--cyan);
+            position: relative;
+            background: rgba(0, 212, 255, 0.1);
+            overflow: hidden;
+            box-shadow: 0 0 10px var(--cyan);
+        }
+
+        .radar-sweep {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 50%;
+            height: 50%;
+            background: conic-gradient(from 0deg, transparent 0, var(--cyan) 90%);
+            transform-origin: 100% 100%;
+            animation: sweep 2s linear infinite;
+        }
+
+        @keyframes sweep {
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        .tagline {
+            font-family: 'Share Tech Mono', monospace;
+            color: var(--green);
+            font-size: 1.2rem;
+            margin-top: 10px;
+        }
+
+        .disclaimer {
+            font-family: 'Share Tech Mono', monospace;
+            color: var(--orange);
+            font-size: 0.8rem;
+            margin-top: 5px;
+            opacity: 0.8;
+        }
+
+        .search-box {
+            display: flex;
+            margin-bottom: 30px;
+            border: 1px solid var(--cyan);
+            box-shadow: 0 0 15px var(--border-glow);
+            background: rgba(0, 0, 0, 0.5);
+            padding: 5px;
+            position: relative;
+        }
+
+        .search-label {
+            font-family: 'Share Tech Mono', monospace;
+            background: var(--cyan);
+            color: var(--bg-dark);
+            padding: 15px 20px;
+            font-weight: bold;
+            font-size: 1.2rem;
+        }
+
+        .search-input {
+            flex-grow: 1;
+            background: transparent;
+            border: none;
+            color: #fff;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 1.2rem;
+            padding: 0 20px;
+            outline: none;
+        }
+
+        .search-btn {
+            background: transparent;
+            border: 1px solid var(--cyan);
+            color: var(--cyan);
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.2rem;
+            padding: 0 30px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+        }
+
+        .search-btn:hover {
+            background: var(--cyan);
+            color: var(--bg-dark);
+            box-shadow: 0 0 15px var(--cyan);
+        }
+
+        .terminal {
+            font-family: 'Share Tech Mono', monospace;
+            background: rgba(0, 0, 0, 0.8);
+            border: 1px solid var(--green);
+            padding: 20px;
+            color: var(--green);
+            min-height: 150px;
+            margin-bottom: 30px;
+            display: none;
+            box-shadow: inset 0 0 10px rgba(57, 255, 20, 0.2);
+        }
+
+        .terminal-line {
+            margin-bottom: 5px;
+        }
+
+        .blink {
+            animation: blink 1s step-end infinite;
+        }
+
+        @keyframes blink {
+            50% {
+                opacity: 0;
+            }
+        }
+
+        .results-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 20px;
+            display: none;
+        }
+
+        .card {
+            background: var(--panel-bg);
+            border: 1px solid rgba(0, 212, 255, 0.3);
+            border-top: 3px solid var(--cyan);
+            padding: 20px;
+            position: relative;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.5);
+            transition: transform 0.3s;
+        }
+
+        .card:hover {
+            border-color: var(--cyan);
+            box-shadow: 0 0 15px var(--border-glow);
+        }
+
+        .card-title {
+            font-family: 'Orbitron', sans-serif;
+            color: var(--cyan);
+            font-size: 1.2rem;
+            border-bottom: 1px solid rgba(0, 212, 255, 0.2);
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        /* Tech Tags */
+        .tech-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .tech-tag {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid #555;
+            padding: 5px 10px;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.9rem;
+        }
+
+        .tech-tag.Framework {
+            border-color: var(--green);
+            color: var(--green);
+            box-shadow: 0 0 5px rgba(57, 255, 20, 0.3);
+        }
+
+        .tech-tag.Language {
+            border-color: var(--cyan);
+            color: var(--cyan);
+            box-shadow: 0 0 5px rgba(0, 212, 255, 0.3);
+        }
+
+        .tech-tag.CDN {
+            border-color: var(--orange);
+            color: var(--orange);
+            box-shadow: 0 0 5px rgba(255, 107, 53, 0.3);
+        }
+
+        .tech-tag.CMS {
+            border-color: var(--purple);
+            color: var(--purple);
+        }
+
+        .tech-tag.Analytics {
+            border-color: var(--yellow);
+            color: var(--yellow);
+        }
+
+        .tech-tag.Web.Server {
+            border-color: #fff;
+            color: #fff;
+        }
+
+        .confidence {
+            font-size: 0.7rem;
+            background: rgba(255, 255, 255, 0.2);
+            padding: 2px 5px;
+            border-radius: 3px;
+        }
+
+        /* Key Value Rows (IP Info) */
+        .kv-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-family: 'Share Tech Mono', monospace;
+            border-bottom: 1px dotted rgba(255, 255, 255, 0.1);
+        }
+
+        .kv-key {
+            color: var(--cyan);
+        }
+
+        .kv-val {
+            color: #fff;
+        }
+
+        /* Map */
+        #map {
+            height: 250px;
+            width: 100%;
+            border: 1px solid var(--cyan);
+            filter: invert(90%) hue-rotate(180deg);
+        }
+
+        /* Ports */
+        .ports-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+            gap: 10px;
+        }
+
+        .port-badge {
+            text-align: center;
+            font-family: 'Share Tech Mono', monospace;
+            padding: 8px 0;
+            border: 1px solid #444;
+            background: rgba(0, 0, 0, 0.5);
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        .port-badge.open {
+            border-color: var(--green);
+            color: var(--green);
+            background: rgba(57, 255, 20, 0.1);
+            box-shadow: 0 0 8px rgba(57, 255, 20, 0.4);
+            cursor: pointer;
+        }
+
+        /* Security */
+        .sec-progress {
+            width: 100%;
+            height: 10px;
+            background: #222;
+            margin-bottom: 15px;
+            border-radius: 5px;
+            overflow: hidden;
+        }
+
+        .sec-bar {
+            height: 100%;
+            width: 0%;
+            background: var(--green);
+            transition: width 1s;
+        }
+
+        .sec-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-family: 'Share Tech Mono';
+            font-size: 0.95rem;
+        }
+
+        .sec-icon.present {
+            color: var(--green);
+        }
+
+        .sec-icon.missing {
+            color: var(--red);
+        }
+
+        /* Headers block */
+        .code-block {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 0.85rem;
+            color: #ccc;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            max-height: 250px;
+            overflow-y: auto;
+            background: #000;
+            padding: 10px;
+            border: 1px solid #333;
+        }
+
+        /* DNS Tabs */
+        .dns-tabs {
+            display: flex;
+            gap: 5px;
+            margin-bottom: 10px;
+            border-bottom: 1px solid #444;
+        }
+
+        .dns-tab {
+            padding: 5px 10px;
+            font-family: 'Share Tech Mono';
+            cursor: pointer;
+            color: #888;
+        }
+
+        .dns-tab.active {
+            color: var(--cyan);
+            border-bottom: 2px solid var(--cyan);
+        }
+
+        .dns-content {
+            font-family: 'Share Tech Mono';
+            font-size: 0.9rem;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 2.5rem;
+            }
+
+            .search-box {
+                flex-direction: column;
+            }
+
+            .search-label {
+                text-align: center;
+            }
+
+            .search-btn {
+                padding: 15px;
+                margin-top: 5px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <h1>
+                <div class="radar-icon">
+                    <div class="radar-sweep"></div>
+                </div>
+                TECHRADAR
+            </h1>
+            <div class="tagline">// Web Technology Intelligence Scanner //</div>
+            <div class="disclaimer">For security research and educational purposes only.</div>
+        </header>
+
+        <div class="search-box">
+            <div class="search-label">TARGET://</div>
+            <input type="text" id="targetUrl" class="search-input" placeholder="example.com"
+                onkeypress="if(event.key === 'Enter') startScan()">
+            <button class="search-btn" onclick="startScan()">SCAN</button>
+        </div>
+
+        <div id="terminal" class="terminal">
+            <div id="term-output"></div>
+            <div class="terminal-line"><span class="blink">_</span></div>
+        </div>
+
+        <div id="results" class="results-grid">
+            <!-- Card 1: Technologies -->
+            <div class="card" style="grid-column: 1 / -1;">
+                <div class="card-title">TECHNOLOGIES DETECTED <span id="general-info"
+                        style="font-size:0.8rem; color:#888;"></span></div>
+                <div class="tech-list" id="tech-container"></div>
+            </div>
+
+            <!-- Card 2: Network & IP Info -->
+            <div class="card">
+                <div class="card-title">NETWORK INTELLIGENCE</div>
+                <div id="ip-info-container"></div>
+            </div>
+
+            <!-- Card 3: Geolocation Map -->
+            <div class="card">
+                <div class="card-title">GEOLOCATION</div>
+                <div id="map"></div>
+            </div>
+
+            <!-- Card 4: Open Ports -->
+            <div class="card">
+                <div class="card-title">TCP PORT SCAN</div>
+                <div class="ports-grid" id="ports-container"></div>
+            </div>
+
+            <!-- Card 5: Security Headers Audit -->
+            <div class="card">
+                <div class="card-title">SECURITY HEADERS <span id="sec-score" style="float:right;">0/100</span></div>
+                <div class="sec-progress">
+                    <div id="sec-bar" class="sec-bar"></div>
+                </div>
+                <div id="sec-headers-container"></div>
+            </div>
+
+            <!-- Card 6: DNS Records -->
+            <div class="card">
+                <div class="card-title">DNS RECORDS</div>
+                <div class="dns-tabs" id="dns-tabs"></div>
+                <div class="dns-content" id="dns-content"></div>
+            </div>
+
+            <!-- Card 7: SSL Info -->
+            <div class="card">
+                <div class="card-title">SSL / TLS CERTIFICATE</div>
+                <div id="ssl-container"></div>
+            </div>
+
+            <!-- Card 8: HTTP Headers -->
+            <div class="card" style="grid-column: 1 / -1;">
+                <div class="card-title">RAW RESPONSE HEADERS</div>
+                <div class="code-block" id="raw-headers"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let mapInstance = null;
+        let dnsDataCache = null;
+
+        const startScan = async () => {
+            const urlInput = document.getElementById('targetUrl').value.trim();
+            if (!urlInput) return;
+
+            // Reset UI
+            document.getElementById('results').style.display = 'none';
+            document.getElementById('terminal').style.display = 'block';
+            document.getElementById('term-output').innerHTML = '';
+
+            const printTerm = (msg, color = 'var(--green)') => {
+                const line = document.createElement('div');
+                line.className = 'terminal-line';
+                line.style.color = color;
+                line.textContent = `[${new Date().toISOString().split('T')[1].slice(0, -1)}] ${msg}`;
+                document.getElementById('term-output').appendChild(line);
+            };
+
+            printTerm('Initializing scan protocols...');
+
+            try {
+                // We use fetch with getReader to parse the SSE stream manually 
+                // because standard EventSource is GET-only, and we are using POST.
+                const response = await fetch('/api/scan', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url: urlInput })
+                });
+
+                if (!response.ok) {
+                    let errMsg = `HTTP ${response.status}: ${response.statusText}`;
+                    try {
+                        const errorText = await response.text();
+                        if (errorText) {
+                            const errorData = JSON.parse(errorText);
+                            errMsg = errorData.error || errMsg;
+                        }
+                    } catch (e) {
+                        // Ignore JSON parse error, use status text
+                    }
+                    throw new Error(errMsg);
+                }
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder("utf-8");
+                let buffer = "";
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    buffer += decoder.decode(value, { stream: true });
+                    let boundary = buffer.indexOf('\n\n');
+
+                    while (boundary !== -1) {
+                        const message = buffer.slice(0, boundary);
+                        buffer = buffer.slice(boundary + 2);
+                        boundary = buffer.indexOf('\n\n');
+
+                        const lines = message.split('\n');
+                        let eventType = 'message';
+                        let dataStr = '';
+
+                        for (const line of lines) {
+                            if (line.startsWith('event: ')) eventType = line.slice(7);
+                            else if (line.startsWith('data: ')) dataStr = line.slice(6);
+                        }
+
+                        if (dataStr) {
+                            try {
+                                const data = JSON.parse(dataStr);
+                                if (eventType === 'status') {
+                                    printTerm(data);
+                                } else if (eventType === 'error') {
+                                    printTerm(`ERROR: ${data.message}`, 'var(--orange)');
+                                } else if (eventType === 'complete') {
+                                    printTerm('Scan complete. Launching visualizer...');
+                                    setTimeout(() => populateResults(data, urlInput), 1000);
+                                }
+                            } catch (e) {
+                                printTerm(`ERROR: Failed to parse event stream data`, 'var(--orange)');
+                            }
+                        }
+                    }
+                }
+            } catch (err) {
+                printTerm(`FATAL: ${err.message}`, 'var(--red)');
+            }
+        };
+
+        const populateResults = (report, tUrl) => {
+            document.getElementById('terminal').style.display = 'none';
+            document.getElementById('results').style.display = 'grid';
+
+            // General
+            if (report.general) {
+                document.getElementById('general-info').textContent =
+                    `${report.general.statusCode} | ${report.general.responseTime}ms | ${report.general.title}`;
+            }
+
+            // Technologies
+            const techCont = document.getElementById('tech-container');
+            techCont.innerHTML = '';
+            if (report.technologies && report.technologies.length > 0) {
+                // sort by confidence descending
+                report.technologies.sort((a, b) => b.confidence - a.confidence).forEach(tech => {
+                    const div = document.createElement('div');
+                    div.className = `tech-tag ${tech.category.replace(/ /g, '.')}`;
+                    div.innerHTML = `${tech.name} <span class="confidence">${tech.confidence}%</span>`;
+                    div.title = tech.reason;
+                    techCont.appendChild(div);
+                });
+            } else {
+                techCont.innerHTML = '<div class="tech-tag" style="border-color:#555">None Detected</div>';
+            }
+
+            // Geolocation & Network
+            const ipCont = document.getElementById('ip-info-container');
+            const geo = report.geolocation;
+            if (geo) {
+                ipCont.innerHTML = `
+                    <div class="kv-row"><span class="kv-key">IP Address</span><span class="kv-val">${geo.ip}</span></div>
+                    <div class="kv-row"><span class="kv-key">ISP</span><span class="kv-val">${geo.isp || 'N/A'}</span></div>
+                    <div class="kv-row"><span class="kv-key">ASN</span><span class="kv-val">${geo.asn || 'N/A'}</span></div>
+                    <div class="kv-row"><span class="kv-key">Location</span><span class="kv-val">${geo.city || 'N/A'}, ${geo.country || 'N/A'}</span></div>
+                    <div class="kv-row"><span class="kv-key">Timezone</span><span class="kv-val">${geo.timezone || 'N/A'}</span></div>
+                `;
+
+                // Map
+                if (mapInstance) mapInstance.remove();
+                mapInstance = L.map('map', { zoomControl: false }).setView([geo.lat, geo.lon], 12);
+                L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                    attribution: '&copy; OpenStreetMap &copy; CARTO'
+                }).addTo(mapInstance);
+                L.circleMarker([geo.lat, geo.lon], {
+                    color: 'var(--cyan)', fillColor: 'var(--cyan)', fillOpacity: 0.5, radius: 8
+                }).addTo(mapInstance);
+            } else {
+                ipCont.innerHTML = '<div class="kv-row"><span class="kv-val">Geolocation failed</span></div>';
+            }
+
+            // Ports
+            const portsCont = document.getElementById('ports-container');
+            portsCont.innerHTML = '';
+            const allPorts = [21, 22, 23, 25, 53, 80, 110, 143, 443, 445, 587, 993, 3306, 3389, 5432, 6379, 8080, 8443, 27017];
+            const openPorts = report.ports ? (report.ports.ports || report.ports || []) : [];
+            const openSet = new Set(openPorts.map(p => p.port || p));
+            const openMap = {};
+            openPorts.forEach(p => { openMap[p.port] = p; });
+
+            allPorts.forEach(portNum => {
+                const div = document.createElement('div');
+                div.className = 'port-badge';
+                if (openSet.has(portNum)) {
+                    div.classList.add('open');
+                    const info = openMap[portNum];
+                    div.innerHTML = `${portNum}<br><small>${info.service}</small>`;
+                    if (info.banner) div.title = info.banner;
+                } else {
+                    div.innerHTML = `${portNum}`;
+                }
+                portsCont.appendChild(div);
+            });
+
+            // Security
+            const secCont = document.getElementById('sec-headers-container');
+            secCont.innerHTML = '';
+            if (report.security) {
+                document.getElementById('sec-score').textContent = `${report.security.score}/100`;
+                let secColor = report.security.score > 80 ? 'var(--green)' : report.security.score > 50 ? 'var(--orange)' : 'var(--red)';
+                document.getElementById('sec-bar').style.width = `${report.security.score}%`;
+                document.getElementById('sec-bar').style.backgroundColor = secColor;
+                document.getElementById('sec-score').style.color = secColor;
+
+                report.security.audit.forEach(check => {
+                    const row = document.createElement('div');
+                    row.className = 'sec-row';
+                    const icon = check.present ? '<span class="sec-icon present">[OK]</span>' : '<span class="sec-icon missing">[FAIL]</span>';
+                    row.innerHTML = `<span>${check.name}</span> ${icon}`;
+                    secCont.appendChild(row);
+                });
+            }
+
+            // DNS
+            const dnsTabs = document.getElementById('dns-tabs');
+            const dnsContent = document.getElementById('dns-content');
+            dnsTabs.innerHTML = '';
+            dnsContent.innerHTML = '';
+            dnsDataCache = report.dns;
+            if (dnsDataCache) {
+                Object.keys(dnsDataCache).forEach((type, idx) => {
+                    const tab = document.createElement('div');
+                    tab.className = 'dns-tab' + (idx === 0 ? ' active' : '');
+                    tab.textContent = type;
+                    tab.onclick = () => renderDns(type, tab);
+                    dnsTabs.appendChild(tab);
+                    if (idx === 0) renderDns(type, tab, true);
+                });
+            }
+
+            // SSL
+            const sslCont = document.getElementById('ssl-container');
+            const ssl = report.ssl;
+            if (ssl) {
+                sslCont.innerHTML = `
+                    <div class="kv-row"><span class="kv-key">Issuer</span><span class="kv-val">${ssl.issuer}</span></div>
+                    <div class="kv-row"><span class="kv-key">Expiry</span><span class="kv-val">${new Date(ssl.expiry).toLocaleDateString()}</span></div>
+                    <div class="kv-row"><span class="kv-key">Days Left</span><span class="kv-val" style="color:${ssl.warning ? 'var(--orange)' : 'var(--green)'}">${ssl.daysUntilExpiration} days</span></div>
+                    <div class="kv-row"><span class="kv-key">TLS Version</span><span class="kv-val">${ssl.tlsVersion}</span></div>
+                `;
+            } else {
+                sslCont.innerHTML = '<div class="kv-row"><span class="kv-val">No SSL data</span></div>';
+            }
+
+            // Raw Headers
+            if (report.headers) {
+                const hl = JSON.stringify(report.headers, null, 2);
+                document.getElementById('raw-headers').textContent = hl;
+            }
+        };
+
+        const renderDns = (type, tabNode, firstRun = false) => {
+            if (!firstRun) {
+                document.querySelectorAll('.dns-tab').forEach(t => t.classList.remove('active'));
+                tabNode.classList.add('active');
+            }
+            const data = dnsDataCache[type];
+            const content = document.getElementById('dns-content');
+            if (!data || data.length === 0) {
+                content.innerHTML = '<div style="color:#555">No records found</div>';
+                return;
+            }
+            content.innerHTML = data.map(d => {
+                const val = typeof d === 'object' ? JSON.stringify(d) : d;
+                return `<div>${val}</div>`;
+            }).join('');
+        };
+    </script>
+</body>
+
+</html>
